@@ -1,0 +1,1008 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <!-- Meta tags obligatorios para modo app a pantalla completa en iOS 12 -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="BMO">
+    <title>BMO Desk Companion</title>
+    <style>
+        /* Variables de color (soportadas desde iOS 9.3) */
+        :root {
+            --bg-color: #b8e4d3;
+            --fg-color: #183a37;
+            --fg-muted: #3b6e68;
+            --blush-color: #f28482;
+            --panel-bg: rgba(24, 58, 55, 0.08);
+            --border-color: rgba(24, 58, 55, 0.2);
+            --scanline: rgba(24, 58, 55, 0.03);
+            --glow: none;
+        }
+
+        /* Modo Noche para no encandilar en el escritorio */
+        body.night-mode {
+            --bg-color: #0b0f0e;
+            --fg-color: #6fffe9;
+            --fg-muted: #3a8f85;
+            --blush-color: #ff6b8b;
+            --panel-bg: rgba(111, 255, 233, 0.08);
+            --border-color: rgba(111, 255, 233, 0.25);
+            --scanline: rgba(111, 255, 233, 0.03);
+            --glow: 0 0 14px rgba(111, 255, 233, 0.45);
+        }
+
+        * {
+            -webkit-box-sizing: border-box;
+            box-sizing: border-box;
+            -webkit-user-select: none;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+            -webkit-touch-callout: none;
+        }
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: var(--bg-color);
+            color: var(--fg-color);
+            font-family: "Courier New", Courier, monospace;
+            -webkit-transition: background-color 0.4s ease, color 0.4s ease;
+            transition: background-color 0.4s ease, color 0.4s ease;
+            touch-action: manipulation;
+        }
+
+        /* Efecto sutil de pantalla LCD retro */
+        .lcd-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 50;
+            background-image: -webkit-repeating-linear-gradient(
+                top,
+                transparent 0px,
+                transparent 3px,
+                var(--scanline) 3px,
+                var(--scanline) 4px
+            );
+            background-image: repeating-linear-gradient(
+                to bottom,
+                transparent 0px,
+                transparent 3px,
+                var(--scanline) 3px,
+                var(--scanline) 4px
+            );
+        }
+
+        /* Contenedor principal 100% pantalla */
+        .app-container {
+            display: -webkit-box;
+            display: -webkit-flex;
+            display: flex;
+            -webkit-box-orient: vertical;
+            -webkit-box-direction: normal;
+            -webkit-flex-direction: column;
+            flex-direction: column;
+            -webkit-box-pack: justify;
+            -webkit-justify-content: space-between;
+            justify-content: space-between;
+            width: 100%;
+            height: 100%;
+            padding: 24px 28px 22px 28px;
+            position: relative;
+            z-index: 10;
+        }
+
+        /* Barra superior discreta */
+        .top-bar {
+            display: -webkit-box;
+            display: -webkit-flex;
+            display: flex;
+            -webkit-box-pack: justify;
+            -webkit-justify-content: space-between;
+            justify-content: space-between;
+            -webkit-box-align: center;
+            -webkit-align-items: center;
+            align-items: center;
+            width: 100%;
+            -webkit-transition: opacity 0.3s ease;
+            transition: opacity 0.3s ease;
+        }
+
+        .date-display {
+            font-size: 16px;
+            font-weight: bold;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+            color: var(--fg-muted);
+        }
+
+        .top-actions {
+            display: -webkit-box;
+            display: -webkit-flex;
+            display: flex;
+            -webkit-box-align: center;
+            -webkit-align-items: center;
+            align-items: center;
+        }
+
+        .icon-btn {
+            background-color: var(--panel-bg);
+            border: 2px solid var(--border-color);
+            color: var(--fg-color);
+            border-radius: 12px;
+            padding: 8px 12px;
+            font-family: inherit;
+            font-size: 14px;
+            font-weight: bold;
+            margin-left: 10px;
+            cursor: pointer;
+            -webkit-transition: -webkit-transform 0.1s ease, background-color 0.2s ease;
+            transition: transform 0.1s ease, background-color 0.2s ease;
+        }
+
+        .icon-btn:active {
+            -webkit-transform: scale(0.92);
+            transform: scale(0.92);
+        }
+
+        /* Área central: Cara de BMO + Reloj */
+        .center-stage {
+            -webkit-box-flex: 1;
+            -webkit-flex: 1;
+            flex: 1;
+            display: -webkit-box;
+            display: -webkit-flex;
+            display: flex;
+            -webkit-box-orient: vertical;
+            -webkit-box-direction: normal;
+            -webkit-flex-direction: column;
+            flex-direction: column;
+            -webkit-box-pack: center;
+            -webkit-justify-content: center;
+            justify-content: center;
+            -webkit-box-align: center;
+            -webkit-align-items: center;
+            align-items: center;
+            position: relative;
+        }
+
+        /* Contenedor interactivo de la cara */
+        .bmo-face {
+            position: relative;
+            width: 340px;
+            height: 170px;
+            display: -webkit-box;
+            display: -webkit-flex;
+            display: flex;
+            -webkit-box-orient: vertical;
+            -webkit-box-direction: normal;
+            -webkit-flex-direction: column;
+            flex-direction: column;
+            -webkit-box-pack: center;
+            -webkit-justify-content: center;
+            justify-content: center;
+            -webkit-box-align: center;
+            -webkit-align-items: center;
+            align-items: center;
+            cursor: pointer;
+            margin-bottom: 12px;
+        }
+
+        /* Mensaje flotante al acariciar a BMO */
+        .speech-bubble {
+            position: absolute;
+            top: -38px;
+            background-color: var(--fg-color);
+            color: var(--bg-color);
+            padding: 6px 14px;
+            border-radius: 14px;
+            font-size: 15px;
+            font-weight: bold;
+            opacity: 0;
+            pointer-events: none;
+            -webkit-transform: translateY(10px) scale(0.9);
+            transform: translateY(10px) scale(0.9);
+            -webkit-transition: opacity 0.25s ease, -webkit-transform 0.25s ease;
+            transition: opacity 0.25s ease, transform 0.25s ease;
+            white-space: nowrap;
+        }
+
+        .speech-bubble.show {
+            opacity: 1;
+            -webkit-transform: translateY(0) scale(1);
+            transform: translateY(0) scale(1);
+        }
+
+        /* Fila de ojos */
+        .eyes-row {
+            display: -webkit-box;
+            display: -webkit-flex;
+            display: flex;
+            -webkit-box-pack: justify;
+            -webkit-justify-content: space-between;
+            justify-content: space-between;
+            -webkit-box-align: center;
+            -webkit-align-items: center;
+            align-items: center;
+            width: 240px;
+            height: 60px;
+            -webkit-transition: -webkit-transform 0.4s ease;
+            transition: transform 0.4s ease;
+        }
+
+        .eye {
+            width: 28px;
+            height: 28px;
+            background-color: var(--fg-color);
+            border-radius: 50%;
+            position: relative;
+            -webkit-box-shadow: var(--glow);
+            box-shadow: var(--glow);
+            -webkit-transition: height 0.12s ease, border-radius 0.2s ease, -webkit-transform 0.2s ease;
+            transition: height 0.12s ease, border-radius 0.2s ease, transform 0.2s ease;
+        }
+
+        /* Parpadeo */
+        .bmo-face.blinking .eye {
+            height: 4px;
+            border-radius: 4px;
+        }
+
+        /* Mejillas sonrojadas */
+        .cheeks-row {
+            position: absolute;
+            top: 86px;
+            width: 290px;
+            display: -webkit-box;
+            display: -webkit-flex;
+            display: flex;
+            -webkit-box-pack: justify;
+            -webkit-justify-content: space-between;
+            justify-content: space-between;
+            pointer-events: none;
+        }
+
+        .cheek {
+            width: 34px;
+            height: 16px;
+            background-color: var(--blush-color);
+            border-radius: 50%;
+            opacity: 0;
+            -webkit-transition: opacity 0.25s ease;
+            transition: opacity 0.25s ease;
+        }
+
+        .bmo-face.blushing .cheek,
+        .bmo-face.mood-celebrate .cheek {
+            opacity: 0.75;
+        }
+
+        /* Boca SVG */
+        .mouth-wrap {
+            margin-top: 10px;
+            width: 110px;
+            height: 46px;
+            display: -webkit-box;
+            display: -webkit-flex;
+            display: flex;
+            -webkit-box-pack: center;
+            -webkit-justify-content: center;
+            justify-content: center;
+            -webkit-box-align: center;
+            -webkit-align-items: center;
+            align-items: center;
+        }
+
+        .mouth-svg {
+            width: 100px;
+            height: 44px;
+            overflow: visible;
+        }
+
+        .mouth-path {
+            fill: none;
+            stroke: var(--fg-color);
+            stroke-width: 7;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+
+        /* --- ESTADOS DE ÁNIMO DE LOS OJOS --- */
+
+        /* Feliz / Acariciado (^ ^) */
+        .bmo-face.mood-happy .eye,
+        .bmo-face.mood-celebrate .eye {
+            background-color: transparent;
+            -webkit-box-shadow: none;
+            box-shadow: none;
+            width: 38px;
+            height: 22px;
+            border-radius: 0;
+            border-top: 7px solid var(--fg-color);
+            border-left: 7px solid var(--fg-color);
+            -webkit-transform: rotate(45deg) translateY(8px);
+            transform: rotate(45deg) translateY(8px);
+        }
+
+        /* Concentrado (Pomodoro activo) */
+        .bmo-face.mood-focus .eye {
+            width: 32px;
+            height: 22px;
+            border-radius: 6px 6px 14px 14px;
+        }
+
+        /* Descanso (ojos relajados U U) */
+        .bmo-face.mood-break .eye {
+            background-color: transparent;
+            -webkit-box-shadow: none;
+            box-shadow: none;
+            width: 36px;
+            height: 18px;
+            border-radius: 0 0 24px 24px;
+            border-bottom: 6px solid var(--fg-color);
+        }
+
+        /* Dormilón (- -) */
+        .bmo-face.mood-sleepy .eye {
+            width: 34px;
+            height: 6px;
+            border-radius: 6px;
+        }
+
+        /* Animación de celebración */
+        @-webkit-keyframes bmoBounce {
+            0%, 100% { -webkit-transform: translateY(0); transform: translateY(0); }
+            50% { -webkit-transform: translateY(-12px); transform: translateY(-12px); }
+        }
+        @keyframes bmoBounce {
+            0%, 100% { -webkit-transform: translateY(0); transform: translateY(0); }
+            50% { -webkit-transform: translateY(-12px); transform: translateY(-12px); }
+        }
+
+        .bmo-face.mood-celebrate {
+            -webkit-animation: bmoBounce 0.6s ease-in-out infinite;
+            animation: bmoBounce 0.6s ease-in-out infinite;
+        }
+
+        /* Reloj Digital Retro */
+        .clock-wrap {
+            text-align: center;
+            margin-top: 4px;
+        }
+
+        .clock-time {
+            font-size: 68px;
+            font-weight: bold;
+            letter-spacing: 4px;
+            line-height: 1;
+            text-shadow: var(--glow);
+        }
+
+        .clock-ampm {
+            font-size: 20px;
+            font-weight: bold;
+            margin-left: 6px;
+            color: var(--fg-muted);
+        }
+
+        /* Barra de progreso del Pomodoro */
+        .progress-container {
+            width: 320px;
+            max-width: 85%;
+            height: 10px;
+            background-color: var(--panel-bg);
+            border: 2px solid var(--border-color);
+            border-radius: 10px;
+            margin-top: 16px;
+            overflow: hidden;
+            opacity: 0;
+            -webkit-transition: opacity 0.3s ease;
+            transition: opacity 0.3s ease;
+        }
+
+        .progress-container.active {
+            opacity: 1;
+        }
+
+        .progress-fill {
+            height: 100%;
+            width: 100%;
+            background-color: var(--fg-color);
+            -webkit-transition: width 0.5s linear;
+            transition: width 0.5s linear;
+        }
+
+        /* Barra inferior estilo consola BMO */
+        .controls-bar {
+            display: -webkit-box;
+            display: -webkit-flex;
+            display: flex;
+            -webkit-box-pack: justify;
+            -webkit-justify-content: space-between;
+            justify-content: space-between;
+            -webkit-box-align: center;
+            -webkit-align-items: center;
+            align-items: center;
+            background-color: var(--panel-bg);
+            border: 2px solid var(--border-color);
+            border-radius: 22px;
+            padding: 14px 22px;
+            width: 100%;
+            max-width: 760px;
+            margin: 0 auto;
+            -webkit-transition: opacity 0.3s ease, -webkit-transform 0.3s ease;
+            transition: opacity 0.3s ease, transform 0.3s ease;
+        }
+
+        .pomo-info {
+            display: -webkit-box;
+            display: -webkit-flex;
+            display: flex;
+            -webkit-box-orient: vertical;
+            -webkit-box-direction: normal;
+            -webkit-flex-direction: column;
+            flex-direction: column;
+        }
+
+        .pomo-label {
+            font-size: 12px;
+            font-weight: bold;
+            letter-spacing: 1.5px;
+            text-transform: uppercase;
+            color: var(--fg-muted);
+            margin-bottom: 2px;
+        }
+
+        .pomo-timer {
+            font-size: 32px;
+            font-weight: bold;
+            letter-spacing: 2px;
+            line-height: 1.1;
+        }
+
+        /* Botones físicos retro de BMO */
+        .bmo-buttons {
+            display: -webkit-box;
+            display: -webkit-flex;
+            display: flex;
+            -webkit-box-align: center;
+            -webkit-align-items: center;
+            align-items: center;
+        }
+
+        .bmo-btn {
+            border: 3px solid #183a37;
+            border-radius: 14px;
+            padding: 11px 16px;
+            font-family: inherit;
+            font-size: 14px;
+            font-weight: bold;
+            color: #183a37;
+            margin-left: 10px;
+            cursor: pointer;
+            -webkit-box-shadow: 0 4px 0 #183a37;
+            box-shadow: 0 4px 0 #183a37;
+            -webkit-transition: -webkit-transform 0.08s ease, -webkit-box-shadow 0.08s ease;
+            transition: transform 0.08s ease, box-shadow 0.08s ease;
+        }
+
+        body.night-mode .bmo-btn {
+            border-color: #000000;
+            -webkit-box-shadow: 0 4px 0 #000000;
+            box-shadow: 0 4px 0 #000000;
+        }
+
+        .bmo-btn:active {
+            -webkit-transform: translateY(3px);
+            transform: translateY(3px);
+            -webkit-box-shadow: 0 1px 0 #183a37;
+            box-shadow: 0 1px 0 #183a37;
+        }
+
+        .btn-yellow { background-color: #ffd166; }
+        .btn-red    { background-color: #ef476f; color: #ffffff; }
+        .btn-blue   { background-color: #118ab2; color: #ffffff; }
+        .btn-green  { background-color: #06d6a0; }
+
+        /* Modo minimalista (oculta controles) */
+        body.minimal-mode .top-bar,
+        body.minimal-mode .controls-bar {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        /* Botón discreto para volver a mostrar controles */
+        .show-controls-btn {
+            position: fixed;
+            bottom: 18px;
+            right: 22px;
+            z-index: 60;
+            background-color: var(--panel-bg);
+            border: 2px solid var(--border-color);
+            color: var(--fg-muted);
+            border-radius: 12px;
+            padding: 8px 14px;
+            font-family: inherit;
+            font-size: 13px;
+            font-weight: bold;
+            opacity: 0;
+            pointer-events: none;
+            cursor: pointer;
+            -webkit-transition: opacity 0.3s ease;
+            transition: opacity 0.3s ease;
+        }
+
+        body.minimal-mode .show-controls-btn {
+            opacity: 0.7;
+            pointer-events: auto;
+        }
+
+        /* Adaptación para iPad en vertical o pantallas más estrechas */
+        @media (max-width: 680px) {
+            .controls-bar {
+                -webkit-box-orient: vertical;
+                -webkit-box-direction: normal;
+                -webkit-flex-direction: column;
+                flex-direction: column;
+                padding: 14px;
+            }
+            .pomo-info {
+                -webkit-box-align: center;
+                -webkit-align-items: center;
+                align-items: center;
+                margin-bottom: 12px;
+            }
+            .bmo-btn {
+                padding: 10px 12px;
+                font-size: 13px;
+                margin-left: 6px;
+            }
+            .clock-time {
+                font-size: 56px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="lcd-overlay"></div>
+
+    <div class="app-container">
+        <!-- Barra superior -->
+        <div class="top-bar">
+            <div class="date-display" id="date-display">CARGANDO FECHA...</div>
+            <div class="top-actions">
+                <button class="icon-btn" id="btn-format" type="button">24H</button>
+                <button class="icon-btn" id="btn-sound" type="button">SONIDO: ON</button>
+                <button class="icon-btn" id="btn-theme" type="button">NOCHE</button>
+                <button class="icon-btn" id="btn-hide" type="button">OCULTAR</button>
+            </div>
+        </div>
+
+        <!-- Escenario central: Cara de BMO + Reloj -->
+        <div class="center-stage">
+            <div class="bmo-face" id="bmo-face">
+                <div class="speech-bubble" id="speech-bubble">¡Hola! ♥</div>
+                <div class="eyes-row" id="eyes-row">
+                    <div class="eye"></div>
+                    <div class="eye"></div>
+                </div>
+                <div class="cheeks-row">
+                    <div class="cheek"></div>
+                    <div class="cheek"></div>
+                </div>
+                <div class="mouth-wrap">
+                    <svg class="mouth-svg" viewBox="0 0 100 44">
+                        <path class="mouth-path" id="mouth-path" d="M 22 14 Q 50 38 78 14"></path>
+                    </svg>
+                </div>
+            </div>
+
+            <div class="clock-wrap">
+                <span class="clock-time" id="clock-time">00:00</span><span class="clock-ampm" id="clock-ampm"></span>
+            </div>
+
+            <div class="progress-container" id="progress-container">
+                <div class="progress-fill" id="progress-fill"></div>
+            </div>
+        </div>
+
+        <!-- Barra inferior estilo BMO -->
+        <div class="controls-bar">
+            <div class="pomo-info">
+                <span class="pomo-label" id="pomo-label">ENFOQUE</span>
+                <span class="pomo-timer" id="pomo-timer">25:00</span>
+            </div>
+            <div class="bmo-buttons">
+                <button class="bmo-btn btn-yellow" id="btn-start" type="button">INICIAR</button>
+                <button class="bmo-btn btn-red" id="btn-reset" type="button">REINICIAR</button>
+                <button class="bmo-btn btn-blue" id="btn-mode" type="button">DESCANSO</button>
+                <button class="bmo-btn btn-green" id="btn-mood" type="button">ÁNIMO</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Botón para restaurar controles en modo minimalista -->
+    <button class="show-controls-btn" id="btn-show" type="button">CONTROLES</button>
+
+    <script>
+        /* =========================================================
+           BMO TINY DESK COMPANION - JAVASCRIPT ES5 PURO (iOS 12)
+           ========================================================= */
+        (function () {
+            'use strict';
+
+            // --- REFERENCIAS AL DOM ---
+            var bodyEl = document.body;
+            var faceEl = document.getElementById('bmo-face');
+            var eyesRowEl = document.getElementById('eyes-row');
+            var mouthPathEl = document.getElementById('mouth-path');
+            var speechEl = document.getElementById('speech-bubble');
+            var dateEl = document.getElementById('date-display');
+            var clockTimeEl = document.getElementById('clock-time');
+            var clockAmpmEl = document.getElementById('clock-ampm');
+            var progressContainerEl = document.getElementById('progress-container');
+            var progressFillEl = document.getElementById('progress-fill');
+            var pomoLabelEl = document.getElementById('pomo-label');
+            var pomoTimerEl = document.getElementById('pomo-timer');
+
+            var btnFormat = document.getElementById('btn-format');
+            var btnSound = document.getElementById('btn-sound');
+            var btnTheme = document.getElementById('btn-theme');
+            var btnHide = document.getElementById('btn-hide');
+            var btnShow = document.getElementById('btn-show');
+            var btnStart = document.getElementById('btn-start');
+            var btnReset = document.getElementById('btn-reset');
+            var btnMode = document.getElementById('btn-mode');
+            var btnMood = document.getElementById('btn-mood');
+
+            // --- ESTADO DE LA APLICACIÓN ---
+            var is24Hour = true;
+            var soundEnabled = true;
+            var isNightMode = false;
+            var audioCtx = null;
+
+            // Estados de ánimo disponibles
+            var moods = ['normal', 'happy', 'focus', 'break', 'sleepy'];
+            var currentMood = 'normal';
+            var petTimeout = null;
+            var celebrateTimeout = null;
+
+            // Pomodoro (en segundos)
+            var FOCUS_TIME = 25 * 60;
+            var BREAK_TIME = 5 * 60;
+            var pomoMode = 'focus'; // 'focus' o 'break'
+            var timeLeft = FOCUS_TIME;
+            var totalTime = FOCUS_TIME;
+            var timerInterval = null;
+            var isRunning = false;
+
+            // Mensajes simpáticos al tocar a BMO
+            var petMessages = [
+                '¡Jeje, cosquillas! ♥',
+                '¡BMO te quiere! ♥',
+                '¡Buen trabajo hoy!',
+                'Beep boop ♥',
+                '¡Eres genial!',
+                '¿Jugamos luego? ♥'
+            ];
+
+            // Formas de boca en SVG
+            var mouthPaths = {
+                normal:    'M 22 14 Q 50 38 78 14',
+                happy:     'M 18 12 Q 50 42 82 12',
+                focus:     'M 32 24 L 68 24',
+                break:     'M 28 20 Q 50 32 72 20',
+                sleepy:    'M 42 22 A 8 8 0 1 0 58 22 A 8 8 0 1 0 42 22',
+                celebrate: 'M 20 12 Q 50 44 80 12 Z'
+            };
+
+            // =========================================================
+            // 1. SINTETIZADOR CHIPTUNE (WEB AUDIO API - iOS 12 SAFE)
+            // =========================================================
+            function initAudio() {
+                if (!soundEnabled) { return; }
+                try {
+                    if (!audioCtx) {
+                        var AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                        if (AudioContextClass) {
+                            audioCtx = new AudioContextClass();
+                        }
+                    }
+                    if (audioCtx && audioCtx.state === 'suspended') {
+                        audioCtx.resume();
+                    }
+                } catch (e) {
+                    // Ignorar si el navegador bloquea audio
+                }
+            }
+
+            function playTone(freq, duration, type, delay) {
+                if (!soundEnabled) { return; }
+                initAudio();
+                if (!audioCtx) { return; }
+                try {
+                    var startTime = audioCtx.currentTime + (delay || 0);
+                    var osc = audioCtx.createOscillator();
+                    var gain = audioCtx.createGain();
+                    osc.type = type || 'square';
+                    osc.frequency.setValueAtTime(freq, startTime);
+
+                    gain.gain.setValueAtTime(0.06, startTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, startTime + duration);
+
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start(startTime);
+                    osc.stop(startTime + duration);
+                } catch (e) {}
+            }
+
+            function playClickSound() {
+                playTone(580, 0.06, 'triangle', 0);
+            }
+
+            function playPetSound() {
+                playTone(523.25, 0.08, 'sine', 0);
+                playTone(659.25, 0.08, 'sine', 0.08);
+                playTone(783.99, 0.14, 'sine', 0.16);
+            }
+
+            function playFinishMelody() {
+                playTone(523.25, 0.12, 'square', 0.0);
+                playTone(659.25, 0.12, 'square', 0.14);
+                playTone(783.99, 0.12, 'square', 0.28);
+                playTone(1046.50, 0.30, 'square', 0.42);
+            }
+
+            // =========================================================
+            // 2. RELOJ DIGITAL Y FECHA EN ESPAÑOL
+            // =========================================================
+            var dias = ['DOMINGO', 'LUNES', 'MARTES', 'MIÉRCOLES', 'JUEVES', 'VIERNES', 'SÁBADO'];
+            var meses = ['ENE', 'FEB', 'MAR', 'ABR', 'MAY', 'JUN', 'JUL', 'AGO', 'SEP', 'OCT', 'NOV', 'DIC'];
+
+            function padZero(num) {
+                return num < 10 ? '0' + num : '' + num;
+            }
+
+            function updateClock() {
+                var now = new Date();
+                var hours = now.getHours();
+                var minutes = now.getMinutes();
+
+                // Si es de madrugada (00:00 a 05:59) y no corre el Pomodoro, sugerir modo dormilón
+                if (!isRunning && currentMood === 'normal' && hours >= 0 && hours < 6) {
+                    setMood('sleepy');
+                }
+
+                var ampm = '';
+                var displayHours = hours;
+                if (!is24Hour) {
+                    ampm = hours >= 12 ? 'PM' : 'AM';
+                    displayHours = hours % 12;
+                    if (displayHours === 0) { displayHours = 12; }
+                }
+
+                clockTimeEl.textContent = padZero(displayHours) + ':' + padZero(minutes);
+                clockAmpmEl.textContent = ampm;
+
+                var fechaTexto = dias[now.getDay()] + ' ' + now.getDate() + ' ' + meses[now.getMonth()];
+                dateEl.textContent = fechaTexto;
+            }
+
+            // =========================================================
+            // 3. CARA ANIMADA DE BMO (ÁNIMOS, PARPADEO, MIRADA, CARICIAS)
+            // =========================================================
+            function setMood(mood) {
+                currentMood = mood;
+                faceEl.className = 'bmo-face';
+                if (mood !== 'normal') {
+                    faceEl.className += ' mood-' + mood;
+                }
+                mouthPathEl.setAttribute('d', mouthPaths[mood] || mouthPaths.normal);
+            }
+
+            function scheduleBlink() {
+                var nextBlink = 2400 + Math.floor(Math.random() * 3800);
+                setTimeout(function () {
+                    // Solo parpadea en estados con ojos abiertos
+                    if (currentMood === 'normal' || currentMood === 'focus') {
+                        faceEl.className += ' blinking';
+                        setTimeout(function () {
+                            faceEl.className = faceEl.className.replace(' blinking', '');
+                        }, 130);
+                    }
+                    scheduleBlink();
+                }, nextBlink);
+            }
+
+            function scheduleGaze() {
+                var nextGaze = 3500 + Math.floor(Math.random() * 4500);
+                setTimeout(function () {
+                    if (currentMood === 'normal' || currentMood === 'focus') {
+                        var dx = Math.floor(Math.random() * 20) - 10;
+                        var dy = Math.floor(Math.random() * 10) - 5;
+                        var transformStr = 'translate(' + dx + 'px, ' + dy + 'px)';
+                        eyesRowEl.style.webkitTransform = transformStr;
+                        eyesRowEl.style.transform = transformStr;
+                    } else {
+                        eyesRowEl.style.webkitTransform = 'translate(0px, 0px)';
+                        eyesRowEl.style.transform = 'translate(0px, 0px)';
+                    }
+                    scheduleGaze();
+                }, nextGaze);
+            }
+
+            function showSpeech(text, duration) {
+                speechEl.textContent = text;
+                speechEl.className = 'speech-bubble show';
+                if (petTimeout) { clearTimeout(petTimeout); }
+                petTimeout = setTimeout(function () {
+                    speechEl.className = 'speech-bubble';
+                }, duration || 2200);
+            }
+
+            function petBMO() {
+                playPetSound();
+                var prevMood = currentMood;
+                var msg = petMessages[Math.floor(Math.random() * petMessages.length)];
+                showSpeech(msg, 2200);
+
+                faceEl.className = 'bmo-face mood-happy blushing';
+                mouthPathEl.setAttribute('d', mouthPaths.happy);
+
+                setTimeout(function () {
+                    if (isRunning) {
+                        setMood(pomoMode === 'focus' ? 'focus' : 'break');
+                    } else {
+                        setMood(prevMood === 'celebrate' ? 'normal' : prevMood);
+                    }
+                }, 2000);
+            }
+
+            // =========================================================
+            // 4. TEMPORIZADOR POMODORO
+            // =========================================================
+            function updatePomoUI() {
+                var mins = Math.floor(timeLeft / 60);
+                var secs = timeLeft % 60;
+                pomoTimerEl.textContent = padZero(mins) + ':' + padZero(secs);
+                pomoLabelEl.textContent = pomoMode === 'focus' ? 'ENFOQUE' : 'DESCANSO';
+                btnMode.textContent = pomoMode === 'focus' ? 'DESCANSO' : 'ENFOQUE';
+                btnStart.textContent = isRunning ? 'PAUSAR' : 'INICIAR';
+
+                var pct = (timeLeft / totalTime) * 100;
+                progressFillEl.style.width = pct + '%';
+
+                if (isRunning || timeLeft < totalTime) {
+                    progressContainerEl.className = 'progress-container active';
+                } else {
+                    progressContainerEl.className = 'progress-container';
+                }
+            }
+
+            function stopTimer() {
+                isRunning = false;
+                if (timerInterval) {
+                    clearInterval(timerInterval);
+                    timerInterval = null;
+                }
+                updatePomoUI();
+            }
+
+            function toggleTimer() {
+                playClickSound();
+                if (isRunning) {
+                    stopTimer();
+                    setMood('normal');
+                } else {
+                    if (timeLeft <= 0) {
+                        timeLeft = totalTime;
+                    }
+                    isRunning = true;
+                    setMood(pomoMode === 'focus' ? 'focus' : 'break');
+                    updatePomoUI();
+                    timerInterval = setInterval(function () {
+                        timeLeft -= 1;
+                        if (timeLeft <= 0) {
+                            timeLeft = 0;
+                            stopTimer();
+                            playFinishMelody();
+                            setMood('celebrate');
+                            showSpeech(pomoMode === 'focus' ? '¡Bloque completado! ★' : '¡Fin del descanso!', 4500);
+                            if (celebrateTimeout) { clearTimeout(celebrateTimeout); }
+                            celebrateTimeout = setTimeout(function () {
+                                if (!isRunning) { setMood('normal'); }
+                            }, 5000);
+                        }
+                        updatePomoUI();
+                    }, 1000);
+                }
+            }
+
+            function resetTimer() {
+                playClickSound();
+                stopTimer();
+                totalTime = pomoMode === 'focus' ? FOCUS_TIME : BREAK_TIME;
+                timeLeft = totalTime;
+                setMood('normal');
+                updatePomoUI();
+            }
+
+            function switchPomoMode() {
+                playClickSound();
+                stopTimer();
+                pomoMode = pomoMode === 'focus' ? 'break' : 'focus';
+                totalTime = pomoMode === 'focus' ? FOCUS_TIME : BREAK_TIME;
+                timeLeft = totalTime;
+                setMood(pomoMode === 'focus' ? 'normal' : 'break');
+                updatePomoUI();
+            }
+
+            // =========================================================
+            // 5. EVENTOS DE BOTONES Y CONFIGURACIÓN
+            // =========================================================
+            faceEl.addEventListener('click', petBMO);
+            btnStart.addEventListener('click', toggleTimer);
+            btnReset.addEventListener('click', resetTimer);
+            btnMode.addEventListener('click', switchPomoMode);
+
+            btnMood.addEventListener('click', function () {
+                playClickSound();
+                var idx = moods.indexOf(currentMood);
+                var nextIdx = (idx + 1) % moods.length;
+                setMood(moods[nextIdx]);
+            });
+
+            btnFormat.addEventListener('click', function () {
+                playClickSound();
+                is24Hour = !is24Hour;
+                btnFormat.textContent = is24Hour ? '24H' : '12H';
+                updateClock();
+            });
+
+            btnSound.addEventListener('click', function () {
+                soundEnabled = !soundEnabled;
+                btnSound.textContent = soundEnabled ? 'SONIDO: ON' : 'SONIDO: OFF';
+                if (soundEnabled) { playClickSound(); }
+            });
+
+            btnTheme.addEventListener('click', function () {
+                playClickSound();
+                isNightMode = !isNightMode;
+                if (isNightMode) {
+                    bodyEl.className = bodyEl.className + ' night-mode';
+                    btnTheme.textContent = 'DÍA';
+                } else {
+                    bodyEl.className = bodyEl.className.replace(' night-mode', '');
+                    btnTheme.textContent = 'NOCHE';
+                }
+            });
+
+            btnHide.addEventListener('click', function () {
+                playClickSound();
+                bodyEl.className = bodyEl.className + ' minimal-mode';
+            });
+
+            btnShow.addEventListener('click', function () {
+                playClickSound();
+                bodyEl.className = bodyEl.className.replace(' minimal-mode', '');
+            });
+
+            // --- INICIALIZACIÓN ---
+            updateClock();
+            setInterval(updateClock, 1000);
+            updatePomoUI();
+            scheduleBlink();
+            scheduleGaze();
+        })();
+    </script>
+</body>
+</html>
